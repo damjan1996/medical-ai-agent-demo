@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  pharmacy-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pharmacy-assistant
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://pharmacy:${POSTGRES_PASSWORD}@postgres:5432/pharmacy_assistant
+      - DIRECT_URL=postgresql://pharmacy:${POSTGRES_PASSWORD}@postgres:5432/pharmacy_assistant
+      - BREVO_API_KEY=${BREVO_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
+      - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+    networks:
+      - pharmacy-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/auth/session"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: pharmacy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharmacy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pharmacy_assistant
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - pharmacy-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmacy -d pharmacy_assistant"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  pharmacy-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

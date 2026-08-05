@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================
+// CUSTOMERS
+// ============================================
+model Customer {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  passwordHash          String    @map("password_hash")
+  firstName             String?   @map("first_name")
+  lastName              String?   @map("last_name")
+  dateOfBirth           DateTime? @map("date_of_birth") @db.Date
+  gender                Gender?
+  phone                 String?
+  street                String?
+  houseNumber           String?   @map("house_number")
+  postalCode            String?   @map("postal_code")
+  city                  String?
+  country               String    @default("DE")
+  insuranceProvider     String?   @map("insurance_provider")
+  insuranceNumber       String?   @map("insurance_number")
+  allergies             String[]
+  chronicConditions     String[]  @map("chronic_conditions")
+  currentMedications    String[]  @map("current_medications")
+  emergencyContactName  String?   @map("emergency_contact_name")
+  emergencyContactPhone String?   @map("emergency_contact_phone")
+  preferredLanguage     Language  @default(de) @map("preferred_language")
+  marketingConsent      Boolean   @default(false) @map("marketing_consent")
+  isAdmin               Boolean   @default(false) @map("is_admin")
+  termsAcceptedAt       DateTime? @map("terms_accepted_at")
+  emailVerifiedAt       DateTime? @map("email_verified_at")
+  lastLoginAt           DateTime? @map("last_login_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  conversations           Conversation[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+
+  @@map("customers")
+}
+
+// ============================================
+// SESSIONS (Auth)
+// ============================================
+model Session {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  token      String   @unique
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ============================================
+// EMAIL VERIFICATION TOKENS
+// ============================================
+model EmailVerificationToken {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  token      String   @unique
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+enum Gender {
+  male
+  female
+  other
+  prefer_not_to_say
+}
+
+enum Language {
+  en
+  de
+  he
+}
+
+// ============================================
+// CONVERSATIONS
+// ============================================
+model Conversation {
+  id            String             @id @default(uuid())
+  customerId    String?            @map("customer_id")
+  sessionId     String             @map("session_id")
+  channel       Channel
+  language      String             @default("de")
+  title         String?
+  summary       String?
+  status        ConversationStatus @default(active)
+  startedAt     DateTime           @default(now()) @map("started_at")
+  endedAt       DateTime?          @map("ended_at")
+  lastMessageAt DateTime           @default(now()) @map("last_message_at")
+  metadata      Json               @default("{}")
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@map("conversations")
+}
+
+enum Channel {
+  chat
+  voice
+}
+
+enum ConversationStatus {
+  active
+  completed
+  archived
+}
+
+// ============================================
+// MESSAGES
+// ============================================
+model Message {
+  id              String   @id @default(uuid())
+  conversationId  String   @map("conversation_id")
+  role            Role
+  content         String
+  toolCalls       Json?    @map("tool_calls")
+  audioUrl        String?  @map("audio_url")
+  durationSeconds Float?   @map("duration_seconds")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+enum Role {
+  user
+  assistant
+  system
+}
+
+// ============================================
+// MEDICATIONS
+// ============================================
+model Medication {
+  id                   String   @id @default(uuid())
+  nameEn               String   @map("name_en")
+  nameHe               String   @map("name_he")
+  nameDe               String   @map("name_de")
+  activeIngredientEn   String   @map("active_ingredient_en")
+  activeIngredientHe   String   @map("active_ingredient_he")
+  activeIngredientDe   String   @map("active_ingredient_de")
+  strengthMg           Int?     @map("strength_mg")
+  form                 String?
+  instructionsEn       String?  @map("instructions_en")
+  instructionsHe       String?  @map("instructions_he")
+  instructionsDe       String?  @map("instructions_de")
+  descriptionEn        String?  @map("description_en")
+  descriptionDe        String?  @map("description_de")
+  descriptionHe        String?  @map("description_he")
+  usageInstructionsEn  String?  @map("usage_instructions_en")
+  usageInstructionsDe  String?  @map("usage_instructions_de")
+  usageInstructionsHe  String?  @map("usage_instructions_he")
+  requiresPrescription Boolean  @default(false) @map("requires_prescription")
+  inStock              Boolean  @default(true) @map("in_stock")
+  stockQuantity        Int      @default(0) @map("stock_quantity")
+  price                Decimal? @db.Decimal(10, 2)
+  category             String?
+  warnings             String[]
+  sideEffects          String[] @map("side_effects")
+  symptomKeywords      String[] @map("symptom_keywords")
+  ageRestriction       Int      @default(0) @map("age_restriction")
+  maxDailyDose         String?  @map("max_daily_dose")
+  imageUrl             String?  @map("image_url")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  symptomMedications SymptomMedication[]
+  interactionsA      DrugInteraction[]   @relation("DrugA")
+  interactionsB      DrugInteraction[]   @relation("DrugB")
+
+  @@index([nameEn, nameDe, nameHe])
+  @@index([activeIngredientEn, activeIngredientDe])
+  @@index([inStock])
+  @@map("medications")
+}
+
+// ============================================
+// SYMPTOMS
+// ============================================
+model Symptom {
+  id               String   @id @default(uuid())
+  nameEn           String   @map("name_en")
+  nameDe           String   @map("name_de")
+  nameHe           String   @map("name_he")
+  category         String
+  severityLevels   String[] @map("severity_levels")
+  commonCausesEn   String[] @map("common_causes_en")
+  commonCausesDe   String[] @map("common_causes_de")
+  commonCausesHe   String[] @map("common_causes_he")
+  whenToSeeDoctorEn String? @map("when_to_see_doctor_en")
+  whenToSeeDoctorDe String? @map("when_to_see_doctor_de")
+  whenToSeeDoctorHe String? @map("when_to_see_doctor_he")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  symptomMedications SymptomMedication[]
+
+  @@map("symptoms")
+}
+
+// ============================================
+// SYMPTOM_MEDICATIONS (Junction Table)
+// ============================================
+model SymptomMedication {
+  id                  String   @id @default(uuid())
+  symptomId           String   @map("symptom_id")
+  medicationId        String   @map("medication_id")
+  effectivenessRating Int      @default(3) @map("effectiveness_rating")
+  isFirstChoice       Boolean  @default(false) @map("is_first_choice")
+  notesEn             String?  @map("notes_en")
+  notesDe             String?  @map("notes_de")
+  notesHe             String?  @map("notes_he")
+  contraindications   String[]
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  symptom    Symptom    @relation(fields: [symptomId], references: [id], onDelete: Cascade)
+  medication Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+
+  @@unique([symptomId, medicationId])
+  @@map("symptom_medications")
+}
+
+// ============================================
+// DRUG INTERACTIONS
+// ============================================
+model DrugInteraction {
+  id               String           @id @default(uuid())
+  medication1Id    String           @map("medication_1_id")
+  medication2Id    String           @map("medication_2_id")
+  severity         InteractionSeverity
+  descriptionEn    String?          @map("description_en")
+  descriptionHe    String?          @map("description_he")
+  descriptionDe    String?          @map("description_de")
+  recommendationEn String?          @map("recommendation_en")
+  recommendationHe String?          @map("recommendation_he")
+  recommendationDe String?          @map("recommendation_de")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  medication1 Medication @relation("DrugA", fields: [medication1Id], references: [id], onDelete: Cascade)
+  medication2 Medication @relation("DrugB", fields: [medication2Id], references: [id], onDelete: Cascade)
+
+  @@unique([medication1Id, medication2Id])
+  @@map("drug_interactions")
+}
+
+enum InteractionSeverity {
+  mild
+  moderate
+  severe
+}
+
+// ============================================
+// CONVERSATION LOGS (for analytics)
+// ============================================
+model ConversationLog {
+  id        String   @id @default(uuid())
+  sessionId String   @unique @map("session_id")
+  channel   Channel
+  language  String   @default("de")
+  messages  Json     @default("[]")
+  toolCalls Json     @default("[]") @map("tool_calls")
+  startedAt DateTime @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+  metadata  Json     @default("{}")
+
+  @@map("conversation_logs")
+}
