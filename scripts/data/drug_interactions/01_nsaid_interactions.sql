@@ -15,8 +15,8 @@ CREATE OR REPLACE FUNCTION insert_drug_interaction(
     p_recommendation_he TEXT
 ) RETURNS VOID AS $$
 DECLARE
-    v_med1_id UUID;
-    v_med2_id UUID;
+    v_med1_id TEXT;
+    v_med2_id TEXT;
 BEGIN
     SELECT id INTO v_med1_id FROM public.medications WHERE name_en = p_med1_name LIMIT 1;
     SELECT id INTO v_med2_id FROM public.medications WHERE name_en = p_med2_name LIMIT 1;
@@ -27,7 +27,7 @@ BEGIN
             description_en, description_de, description_he,
             recommendation_en, recommendation_de, recommendation_he
         ) VALUES (
-            v_med1_id, v_med2_id, p_severity,
+            v_med1_id, v_med2_id, p_severity::"InteractionSeverity",
             p_description_en, p_description_de, p_description_he,
             p_recommendation_en, p_recommendation_de, p_recommendation_he
         ) ON CONFLICT (medication_1_id, medication_2_id) DO NOTHING;

@@ -16,8 +16,8 @@ CREATE OR REPLACE FUNCTION insert_symptom_medication(
     p_contraindications TEXT[]
 ) RETURNS VOID AS $$
 DECLARE
-    v_symptom_id UUID;
-    v_medication_id UUID;
+    v_symptom_id TEXT;
+    v_medication_id TEXT;
 BEGIN
     SELECT id INTO v_symptom_id FROM public.symptoms WHERE name_en = p_symptom_name LIMIT 1;
     SELECT id INTO v_medication_id FROM public.medications WHERE name_en = p_medication_name LIMIT 1;
