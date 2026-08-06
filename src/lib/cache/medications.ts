@@ -157,23 +157,41 @@ async function loadCache(): Promise<void> {
     cache.allMedications = medications.map(toMedicationData);
     cache.interactions = interactions;
 
-    // Create Map entries for all language variations of each medication
-    for (const med of cache.allMedications) {
+    // Create Map entries for all language variations of each medication.
+    //
+    // Indexed in three passes so that a product name always beats an active
+    // ingredient. Many products share one ingredient ("Ibuprofen 200mg",
+    // "Ibuprofen 600mg", "Ibuprofen Children Syrup" are all Ibuprofen), so a
+    // single pass let the last-loaded product claim the key "ibuprofen" and
+    // shadow the product actually named "Ibuprofen". That mis-resolution then
+    // propagated into check_interactions, which looks interactions up by id and
+    // so reported "no known interactions" for a pair that does interact.
+    const indexIngredients = (med: MedicationData) => {
+      const keys = [
+        med.active_ingredient_en?.toLowerCase(),
+        med.active_ingredient_de?.toLowerCase(),
+        med.active_ingredient_he?.toLowerCase(),
+      ].filter(Boolean) as string[];
+      // First product wins, so the result stays stable across reloads.
+      for (const key of keys) {
+        if (!cache.data.has(key)) cache.data.set(key, med);
+      }
+    };
+
+    const indexNames = (med: MedicationData) => {
       const keys = [
         med.name_en?.toLowerCase(),
         med.name_de?.toLowerCase(),
         med.name_he?.toLowerCase(),
-        med.active_ingredient_en?.toLowerCase(),
-        med.active_ingredient_de?.toLowerCase(),
-        med.active_ingredient_he?.toLowerCase(),
-        med.id,
       ].filter(Boolean) as string[];
-
-      // Each medication accessible via any of its names/ingredients
       for (const key of keys) {
         cache.data.set(key, med);
       }
-    }
+    };
+
+    for (const med of cache.allMedications) indexIngredients(med);
+    for (const med of cache.allMedications) indexNames(med);
+    for (const med of cache.allMedications) cache.data.set(med.id, med);
 
     cache.lastUpdated = Date.now();
     console.log(`[Cache] Loaded: ${cache.allMedications.length} meds, ${interactions.length} interactions`);
@@ -259,23 +277,32 @@ export async function findMedicationByName(name: string): Promise<MedicationData
     return medications.get(normalizedName)!;
   }
 
-  // Fallback to partial match (O(n) but still from cache, no DB)
+  // Fallback to partial match (O(n) but still from cache, no DB).
+  // Keep the closest candidate rather than the first one scanned: a query for
+  // "Ibuprofen" should land on "Ibuprofen", not on whichever of the dozen
+  // Ibuprofen products happens to come first in the catalogue.
   const allMeds = await getAllMedications();
+  let best: MedicationData | null = null;
+  let bestLength = Infinity;
+
   for (const med of allMeds) {
     const names = [
       med.name_en?.toLowerCase(),
       med.name_de?.toLowerCase(),
       med.name_he?.toLowerCase(),
-    ].filter(Boolean);
+    ].filter(Boolean) as string[];
 
     for (const medName of names) {
       if (medName.includes(normalizedName) || normalizedName.includes(medName)) {
-        return med;
+        if (medName.length < bestLength) {
+          best = med;
+          bestLength = medName.length;
+        }
       }
     }
   }
 
-  return null;
+  return best;
 }
 
 /**
