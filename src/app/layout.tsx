@@ -5,7 +5,12 @@ export const metadata: Metadata = {
   title: 'PharmAssist - AI Pharmacy Assistant',
   description: 'AI-powered pharmacy assistant with voice and chat interfaces',
   icons: {
-    icon: '/favicon.png',
+    // SVG first for browsers that support it; the PNG covers the rest, and
+    // src/app/favicon.ico is picked up automatically for legacy clients.
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.png', type: 'image/png', sizes: '256x256' },
+    ],
     apple: '/favicon.png',
   },
 };
