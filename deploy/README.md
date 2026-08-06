@@ -114,7 +114,11 @@ Renewal is handled by the `certbot.timer` systemd unit; the HTTP vhost keeps
 
 ```bash
 pm2 logs pharmacy-assistant --lines 100   # tail logs
-pm2 restart pharmacy-assistant            # restart after env change
+
+# After editing .env.production, pass the ecosystem file — `pm2 restart <name>
+# --update-env` reuses the env captured at first start and silently keeps the
+# old values.
+pm2 restart ecosystem.config.js --update-env
 pm2 reload pharmacy-assistant             # zero-downtime reload
 
 # Deploy a new revision
